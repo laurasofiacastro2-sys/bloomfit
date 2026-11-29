@@ -55,7 +55,7 @@ canvas.thumb{width:84px;height:70px;border-radius:12px;background:#fff;flex:none
 .stage{background:linear-gradient(180deg,#fff,#fdf6fa);border:1px solid var(--line);border-radius:16px;margin:10px 0 6px;overflow:hidden}
 canvas.big{width:100%;aspect-ratio:6/5;max-height:300px;display:block}
 .stagebar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-top:1px solid var(--line);gap:8px}
-.legend{font-size:11.5px;color:var(--muted)}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:radial-gradient(#f696be,#fbd0e2);vertical-align:-1px}
+.legend{font-size:11.5px;color:var(--muted);line-height:1.45}.legend u{display:inline-block;width:16px;border-top:2px dashed #e0609a;vertical-align:3px;text-decoration:none}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:radial-gradient(#f696be,#fbd0e2);vertical-align:-1px}
 .slow{border:0;background:#f4eef7;border-radius:10px;padding:5px 9px;font-size:12px;flex:none}.slow.on{background:var(--pink2)}
 .chips span{display:inline-block;background:var(--blue);border-radius:10px;padding:4px 9px;font-size:12px;margin:4px 4px 0 0}
 .tip{background:var(--peach);border-radius:12px;padding:9px 11px;font-size:13px;margin-top:8px}
@@ -119,21 +119,26 @@ details.guide summary{font-weight:800;cursor:pointer;font-size:15.5px}details.gu
 <div id="sheet"><div id="sheetBody"></div></div>
 <div id="toast"></div>
 <script>
-/* BloomFit · motor de figuras animadas (vista lateral y frontal)
+/* BloomFit · motor de figuras animadas v2 (figura con volumen, ropa deportiva, trayectoria y pose final)
    Ángulos en grados: 0 = hacia abajo, 90 = hacia adelante (derecha), 180 = arriba, -90 = atrás. */
 const FIG = (() => {
   const G = 182; // suelo
-  const LEN = { T: 48, th: 40, sh: 38, ft: 11, ua: 28, fa: 26, nk: 6, hr: 9 };
+  const LEN = { T: 48, th: 40, sh: 38, ft: 12, ua: 28, fa: 26, nk: 6, hr: 10 };
   const C = {
-    near: "#b08ad0", far: "#dccbea", torso: "#7c5d98", skin: "#f6cbd9", hair: "#b08cc2",
-    mach: "#c9d6ec", machD: "#9fb2d6", plate: "#8fa3cc", bench: "#e2d6ee", benchD: "#c7b5d8",
-    glow: "246,150,190", floor: "#efe6f3", cable: "#a9b6d3", db: "#7f93bf"
+    skin: "#f4c9b2", skinO: "#cf9a80", skinF: "#f9e0d3", skinFO: "#e6c2b0",
+    leg: "#a587d8", legO: "#7a5fae", legF: "#d9cdf1", legFO: "#b9a8da",
+    top: "#f49ac0", topO: "#c96c94", shoe: "#ffffff", shoeO: "#a796c4", shoeF: "#f3effa", sole: "#9cc0ec",
+    hair: "#6e4d63", hairO: "#4f3346",
+    mach: "#d6e1f1", machO: "#a3b5d6", machD: "#9fb2d6", plate: "#7f93c4", plateIn: "#a9b8de", bench: "#cdb8e6", benchO: "#a68ccb", metal: "#c3cde0",
+    glow: "232,84,150", floor: "#efe6f3", cable: "#8b9bc2", db: "#6f80b0", track: "#e0609a", ghost: "rgba(150,115,200,.16)"
   };
   const rad = a => a * Math.PI / 180;
   const dir = a => [Math.sin(rad(a)), Math.cos(rad(a))];
   const ang = (dx, dy) => Math.atan2(dx, dy) * 180 / Math.PI;
   const add = (p, d, l) => [p[0] + d[0] * l, p[1] + d[1] * l];
+  const lerpPt = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 
+  /* ---------- cinemática ---------- */
   function limb(root, spec, L1, L2, defF, X) {
     let a1, a2, f;
     if (Array.isArray(spec)) { [a1, a2, f] = spec; }
@@ -155,17 +160,16 @@ const FIG = (() => {
     const m = add(root, dir(a1), L1), e = add(m, dir(a2), L2);
     return { a1, a2, f: f == null ? (defF == null ? a2 + 90 : defF) : f, m, e };
   }
-
   function solve(p) {
     const s = p.s || {};
     const th = LEN.th * (s.th || 1), sh = LEN.sh * (s.sh || 1), ua = LEN.ua * (s.ua || 1), fa = LEN.fa * (s.fa || 1), T = LEN.T * (s.T || 1);
     const hip = p.h, t = p.t == null ? 180 : p.t;
     const shPt = add(hip, dir(t), T);
-    const hw = p.hw || 0, sw = p.sw || 0; // ancho cadera / hombros (vista frontal)
+    const hw = p.hw || 0, sw = p.sw || 0;
     const perp = dir(t + 90);
     const hipN = add(hip, perp, -hw), hipF = add(hip, perp, hw);
     const shN = add(shPt, perp, -sw), shF = add(shPt, perp, sw);
-    const armRootN = add(shN, dir(t + 180), 3), armRootF = add(shF, dir(t + 180), 3);
+    const armRootN = add(shN, dir(t + 180), 4), armRootF = add(shF, dir(t + 180), 4);
     const X = { t, hip };
     const L = limb(hipN, p.L || [0, 0], th, sh, null, X);
     const R = limb(hipF, p.R || p.L || [0, 0], th, sh, null, X);
@@ -173,153 +177,23 @@ const FIG = (() => {
     const A = limb(armRootN, p.A || [0, 0], ua, fa, 0, X);
     X.elbow = A.m; X.hand = A.e;
     const B = limb(armRootF, p.B || p.A || [0, 0], ua, fa, 0, X);
-    const headC = add(shPt, dir(t + (p.hd || 0)), LEN.nk + LEN.hr);
-    return { hip, hipN, hipF, sh: shPt, shN, shF, armRootN, armRootF, L, R, A, B, headC, t, c: p.c || 0, front: !!p.front, s };
+    const hd = p.hd || 0;
+    const neckTop = add(shPt, dir(t + hd), LEN.nk);
+    const headC = add(shPt, dir(t + hd), LEN.nk + LEN.hr - 1);
+    return { hip, hipN, hipF, sh: shPt, shN, shF, armRootN, armRootF, L, R, A, B, headC, neckTop, hd, t, c: p.c || 0, front: !!p.front, hw, sw, s };
   }
-
   function lerp(a, b, k) {
     if (typeof a === "number") return a + (b - a) * k;
     if (Array.isArray(a)) return a.map((v, i) => lerp(v, b[i], k));
     if (a && typeof a === "object") { const o = {}; for (const key in a) o[key] = (b && key in b) ? lerp(a[key], b[key], k) : a[key]; return o; }
     return a;
   }
-
   const kind = s => s == null ? "n" : Array.isArray(s) ? "a" : Object.keys(s).filter(x => x !== "b" && x !== "f" && x !== "o").sort().join();
-  function seg(ctx, a, b, w, col) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-  function leg(ctx, root, Lg, col, w) {
-    seg(ctx, root, Lg.m, w, col); seg(ctx, Lg.m, Lg.e, w - 1.5, col);
-    const toe = add(Lg.e, dir(Lg.f), LEN.ft); seg(ctx, Lg.e, toe, w - 3.5, col);
-  }
-  function arm(ctx, root, Ar, col, w) { seg(ctx, root, Ar.m, w, col); seg(ctx, Ar.m, Ar.e, w - 1, col); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(Ar.e[0], Ar.e[1], w / 2 + .6, 0, 7); ctx.fill(); }
-
-  function joint(J, name) {
-    const m = {
-      hand: J.A.e, hand2: J.B.e, elbow: J.A.m, elbow2: J.B.m, ankle: J.L.e, ankle2: J.R.e, knee: J.L.m, knee2: J.R.m,
-      hip: J.hip, sh: J.sh, head: J.headC, hipN: J.hipN, hipF: J.hipF,
-      toe: add(J.L.e, dir(J.L.f), LEN.ft), toe2: add(J.R.e, dir(J.R.f), LEN.ft),
-      shin: lerpPt(J.L.m, J.L.e, .75), shin2: lerpPt(J.R.m, J.R.e, .75), thigh: lerpPt(J.hipN, J.L.m, .8), thigh2: lerpPt(J.hipF, J.R.m, .8),
-      chest: add(add(J.sh, dir(J.t - 90), 5), dir(J.t + 180), 9), back: add(add(J.sh, dir(J.t + 90), 6), dir(J.t + 180), 12)
-    };
-    return m[name];
-  }
-  const lerpPt = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-
-  function glow(ctx, p, r) {
-    const g = ctx.createRadialGradient(p[0], p[1], 1, p[0], p[1], r);
-    g.addColorStop(0, `rgba(${C.glow},.75)`); g.addColorStop(1, `rgba(${C.glow},0)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
-  }
-  function muscle(ctx, J, m) {
-    const tb = dir(J.t + 90), tf = dir(J.t - 90), down = dir(J.t + 180);
-    const mid = (a, b) => lerpPt(a, b, .5);
-    const pts = {
-      glute: [add(add(J.hipN, tb, 5), dir(J.L.a1), 4)],
-      glute2: [add(add(J.hipF, tb, 5), dir(J.R.a1), 4)],
-      gmed: J.front ? [add(J.hipN, dir(J.t + 90), -4), add(J.hipF, dir(J.t + 90), 4)] : [add(J.hip, dir(J.t), 4)],
-      quad: [add(mid(J.hipN, J.L.m), dir(J.L.a1 + 90), 3)],
-      quad2: [add(mid(J.hipF, J.R.m), dir(J.R.a1 + 90), 3)],
-      ham: [add(mid(J.hipN, J.L.m), dir(J.L.a1 - 90), 3)],
-      ham2: [add(mid(J.hipF, J.R.m), dir(J.R.a1 - 90), 3)],
-      calf: [add(lerpPt(J.L.m, J.L.e, .35), dir(J.L.a2 - 90), 3)],
-      adduct: [lerpPt(J.hipN, J.L.m, .35)],
-      chest: [add(add(J.sh, tf, 5), down, 9)],
-      abs: [add(lerpPt(J.hip, J.sh, .45), tf, 5)],
-      obl: [lerpPt(J.hip, J.sh, .4)],
-      lowback: [add(lerpPt(J.hip, J.sh, .25), tb, 4)],
-      lats: [add(add(J.sh, tb, 4), down, 14)],
-      delt: [J.armRootN],
-      bicep: [add(mid(J.armRootN, J.A.m), dir(J.A.a1 + 90), 2.5)],
-      tricep: [add(mid(J.armRootN, J.A.m), dir(J.A.a1 - 90), 2.5)]
-    };
-    (pts[m] || []).forEach(p => glow(ctx, p, m === "glute" || m === "quad" || m === "ham" ? 13 : 11));
-  }
-
-  function prop(ctx, pr, J) {
-    const at = pr.at ? joint(J, pr.at) : null;
-    const o = pr.o || [0, 0];
-    let P = at ? [at[0] + o[0], at[1] + o[1]] : null;
-    if (P && pr.ob) P = add(add(P, dir(J.t + 90), pr.ob[0]), dir(J.t), pr.ob[1]);
-    if (P && pr.perp) { const lg = pr.perp[0] === "R" ? J.R : J.L; P = add(P, dir(lg.a2 + 90), pr.perp[1]); }
-    ctx.lineCap = "round";
-    switch (pr.type) {
-      case "floor": ctx.fillStyle = C.floor; ctx.fillRect(-40, G, 320, 40); break;
-      case "mat": ctx.fillStyle = "#f3dbe6"; roundRect(ctx, pr.x, G - 4, pr.w, 5, 2.5); ctx.fill(); break;
-      case "rect": ctx.fillStyle = pr.c || C.mach; roundRect(ctx, pr.x, pr.y, pr.w, pr.h, pr.r == null ? 4 : pr.r); ctx.fill(); break;
-      case "bench": {
-        ctx.fillStyle = C.benchD; ctx.fillRect(pr.x + 6, pr.y + pr.h, 5, G - pr.y - pr.h); ctx.fillRect(pr.x + pr.w - 11, pr.y + pr.h, 5, G - pr.y - pr.h);
-        ctx.fillStyle = C.bench; roundRect(ctx, pr.x, pr.y, pr.w, pr.h, 4); ctx.fill(); break;
-      }
-      case "poly": ctx.fillStyle = pr.c || C.mach; ctx.beginPath(); pr.p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); break;
-      case "line": seg(ctx, pr.a, pr.b, pr.w || 5, pr.c || C.machD); break;
-      case "bar": { // disco de barra vista lateral
-        ctx.fillStyle = C.plate; ctx.beginPath(); ctx.arc(P[0], P[1], pr.r || 13, 0, 7); ctx.fill();
-        ctx.fillStyle = "#e9eef8"; ctx.beginPath(); ctx.arc(P[0], P[1], 3, 0, 7); ctx.fill(); break;
-      }
-      case "db": { // mancuerna
-        let a = pr.a == null ? 90 : pr.a; if (pr.rel != null) a = (pr.at === "hand2" ? J.B.a2 : J.A.a2) + pr.rel; const d = dir(a), q1 = add(P, d, -6), q2 = add(P, d, 6);
-        seg(ctx, q1, q2, 3, "#6d7fa8"); ctx.fillStyle = C.db;
-        [q1, q2].forEach(q => { ctx.beginPath(); ctx.arc(q[0], q[1], 4.2, 0, 7); ctx.fill(); }); break;
-      }
-      case "kb": { ctx.fillStyle = C.db; ctx.beginPath(); ctx.arc(P[0], P[1] + 7, 7, 0, 7); ctx.fill(); seg(ctx, P, [P[0], P[1] + 3], 3, "#6d7fa8"); break; }
-      case "pad": { ctx.fillStyle = C.machD; ctx.beginPath(); ctx.arc(P[0], P[1], pr.r || 5.5, 0, 7); ctx.fill(); break; }
-      case "cable": {
-        const A = pr.from, B = P;
-        ctx.strokeStyle = C.cable; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
-        ctx.fillStyle = C.machD; ctx.beginPath(); ctx.arc(A[0], A[1], 4, 0, 7); ctx.fill();
-        if (pr.grip) { ctx.fillStyle = "#6d7fa8"; ctx.beginPath(); ctx.arc(B[0], B[1], 3, 0, 7); ctx.fill(); }
-        break;
-      }
-      case "column": { ctx.fillStyle = C.mach; roundRect(ctx, pr.x, pr.y || 20, 12, G - (pr.y || 20), 3); ctx.fill(); break; }
-      case "plat": { // plataforma de prensa en los pies
-        const d = dir(pr.a), q1 = add(P, d, -16), q2 = add(P, d, 16); seg(ctx, q1, q2, 6, C.machD);
-        if (pr.rail) seg(ctx, P, add(P, dir(pr.rail), 22), 3, C.mach);
-        break;
-      }
-      case "handle": { seg(ctx, P, add(P, dir(pr.a || 0), pr.l || 18), 4, C.machD); break; }
-      case "box": ctx.fillStyle = C.bench; roundRect(ctx, pr.x, pr.y, pr.w, G - pr.y, 3); ctx.fill(); break;
-      case "band": { // banda en rodillas
-        const a = joint(J, "knee"), b = joint(J, "knee2"); ctx.strokeStyle = "#f2a7c4"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(a[0], a[1] + 4); ctx.lineTo(b[0], b[1] + 4); ctx.stroke(); break;
-      }
-      case "stick": { // palo/banda entre manos
-        const d = dir(pr.alongT ? J.t : (pr.a == null ? 90 : pr.a)), l = pr.len || 14; seg(ctx, add(P, d, -l), add(P, d, l), 3, "#d9a3c1"); break;
-      }
-      case "bike": {
-        ctx.fillStyle = C.mach; ctx.beginPath(); ctx.moveTo(104, G); ctx.lineTo(168, G); ctx.lineTo(160, G - 6); ctx.lineTo(112, G - 6); ctx.fill();
-        seg(ctx, [122, G - 6], [104, 98], 7, C.mach); seg(ctx, [140, 140], [152, G - 6], 7, C.mach);
-        seg(ctx, [140, 140], [158, 70], 6, C.mach); seg(ctx, [150, 70], [170, 72], 5, C.machD);
-        ctx.fillStyle = C.machD; roundRect(ctx, 90, 95, 26, 6, 3); ctx.fill();
-        ctx.strokeStyle = C.machD; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(140, 140, 14, 0, 7); ctx.stroke();
-        break;
-      }
-      case "tread": {
-        ctx.fillStyle = C.mach; roundRect(ctx, 40, G - 8, 170, 8, 4); ctx.fill(); seg(ctx, [196, G - 6], [204, 70], 5, C.mach); seg(ctx, [204, 72], [176, 84], 5, C.machD); break;
-      }
-      case "smith": { seg(ctx, [pr.x, 12], [pr.x, G], 3, C.mach); break; }
-      case "wall": ctx.fillStyle = C.mach; ctx.fillRect(pr.x, 10, 8, G - 10); break;
-    }
-  }
-
-  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-
-  function torsoDraw(ctx, J) {
-    const a = J.hip, b = J.sh;
-    if (J.front) {
-      ctx.fillStyle = C.torso; const hw = Math.max(5, Math.hypot(J.hipN[0] - J.hipF[0], J.hipN[1] - J.hipF[1]) / 2 + 3), sw = Math.max(7, Math.hypot(J.shN[0] - J.shF[0], J.shN[1] - J.shF[1]) / 2 + 3);
-      const pp = dir(J.t + 90);
-      ctx.beginPath(); ctx.moveTo(...add(a, pp, -hw)); ctx.lineTo(...add(a, pp, hw)); ctx.lineTo(...add(b, pp, sw)); ctx.lineTo(...add(b, pp, -sw)); ctx.closePath(); ctx.fill();
-      ctx.lineJoin = "round"; ctx.strokeStyle = C.torso; ctx.lineWidth = 6; ctx.stroke(); return;
-    }
-    const m = lerpPt(a, b, .5), cp = add(m, dir(J.t + 90), J.c * 2);
-    ctx.strokeStyle = C.torso; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(cp[0], cp[1], b[0], b[1]); ctx.stroke();
-  }
-
-  function draw(ctx, anim, time) {
+  function poseAt(anim, time) {
     const frames = anim.k, n = frames.length, dur = anim.d || 2.6;
-    const cyc = anim.cyc !== false;
-    const segs = cyc ? n : n - 1;
-    let u = ((time / dur) % 1 + 1) % 1 * segs;
-    let i = Math.floor(u), k = u - i;
+    const segs = anim.cyc !== false ? n : n - 1;
+    const u = ((time / dur) % 1 + 1) % 1 * segs;
+    const i = Math.floor(u); let k = u - i;
     const hold = anim.hold == null ? .18 : anim.hold;
     k = Math.min(1, Math.max(0, (k - hold / 2) / (1 - hold)));
     k = anim.lin ? k : (1 - Math.cos(Math.PI * k)) / 2;
@@ -327,47 +201,324 @@ const FIG = (() => {
     const mism = ["L", "R", "A", "B"].filter(key => kind(A[key]) !== kind(B[key]));
     if (mism.length) {
       const JA = solve(A), JB = solve(B); A = Object.assign({}, A); B = Object.assign({}, B);
-      mism.forEach(key => {
-        const a = JA[key], b = JB[key], wrap = (x, ref) => { while (x - ref > 180) x -= 360; while (x - ref < -180) x += 360; return x; };
-        A[key] = [a.a1, a.a2, a.f]; B[key] = [wrap(b.a1, a.a1), wrap(b.a2, a.a2), wrap(b.f, a.f)];
-      });
+      const wrap = (x, ref) => { while (x - ref > 180) x -= 360; while (x - ref < -180) x += 360; return x; };
+      mism.forEach(key => { const a = JA[key], b = JB[key]; A[key] = [a.a1, a.a2, a.f]; B[key] = [wrap(b.a1, a.a1), wrap(b.a2, a.a2), wrap(b.f, a.f)]; });
     }
-    const p = lerp(A, B, k);
+    return { p: lerp(A, B, k), phase: u / segs };
+  }
+  function joint(J, name) {
+    const m = {
+      hand: J.A.e, hand2: J.B.e, elbow: J.A.m, elbow2: J.B.m, ankle: J.L.e, ankle2: J.R.e, knee: J.L.m, knee2: J.R.m,
+      hip: J.hip, sh: J.sh, head: J.headC, hipN: J.hipN, hipF: J.hipF,
+      toe: add(J.L.e, dir(J.L.f), LEN.ft), toe2: add(J.R.e, dir(J.R.f), LEN.ft),
+      shin: lerpPt(J.L.m, J.L.e, .75), shin2: lerpPt(J.R.m, J.R.e, .75)
+    };
+    return m[name];
+  }
+
+  /* ---------- primitivas ---------- */
+  function capPath(ctx, a, b, ra, rb) {
+    const ph = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    ctx.moveTo(a[0] + Math.cos(ph + Math.PI / 2) * ra, a[1] + Math.sin(ph + Math.PI / 2) * ra);
+    ctx.arc(a[0], a[1], ra, ph + Math.PI / 2, ph + Math.PI * 1.5);
+    ctx.lineTo(b[0] + Math.cos(ph - Math.PI / 2) * rb, b[1] + Math.sin(ph - Math.PI / 2) * rb);
+    ctx.arc(b[0], b[1], rb, ph - Math.PI / 2, ph + Math.PI / 2);
+    ctx.closePath();
+  }
+  function shapePath(ctx, s) {
+    ctx.beginPath();
+    if (s.t === "cap") capPath(ctx, s.a, s.b, s.ra, s.rb);
+    else if (s.t === "ell") ctx.ellipse(s.c[0], s.c[1], s.rx, s.ry, s.rot || 0, 0, Math.PI * 2);
+    else if (s.t === "circ") ctx.arc(s.c[0], s.c[1], s.r, 0, Math.PI * 2);
+    else if (s.t === "poly") { s.p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); }
+  }
+  // grupo con contorno unido: primero el contorno (más grueso), luego el relleno
+  function group(ctx, shapes, fill, outline, ow = 2.4) {
+    if (outline) { ctx.fillStyle = outline; ctx.strokeStyle = outline; ctx.lineWidth = ow; ctx.lineJoin = "round"; shapes.forEach(s => { shapePath(ctx, s); ctx.fill(); ctx.stroke(); }); }
+    ctx.fillStyle = fill; shapes.forEach(s => { shapePath(ctx, s); ctx.fill(); });
+  }
+  const segAng = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+
+  /* ---------- partes del cuerpo ---------- */
+  function legShapes(root, Lg, opt = {}) {
+    const knee = Lg.m, ank = Lg.e;
+    const sh = [{ t: "cap", a: root, b: knee, ra: 8.6, rb: 5.6 }, { t: "cap", a: knee, b: ank, ra: 5.3, rb: 3.4 }];
+    const cc = add(lerpPt(knee, ank, .4), dir(Lg.a2 - 90), 1.4);
+    sh.push({ t: "ell", c: cc, rx: 8, ry: 4.3, rot: segAng(knee, ank) });
+    if (opt.glute) { const gc = add(add(root, opt.back, 4.6), dir(Lg.a1), 4.5); sh.push({ t: "ell", c: gc, rx: 8.6, ry: 6.9, rot: segAng(root, knee) }); }
+    return sh;
+  }
+  function shoeShapes(Lg) {
+    const toe = add(Lg.e, dir(Lg.f), LEN.ft), heel = add(Lg.e, dir(Lg.f), -1.8);
+    return [{ t: "cap", a: heel, b: toe, ra: 4.1, rb: 3.1 }];
+  }
+  function armShapes(root, Ar) {
+    const wrist = Ar.e, hand = add(wrist, dir(Ar.a2), 2.6);
+    return [{ t: "circ", c: root, r: 5.3 }, { t: "cap", a: root, b: Ar.m, ra: 4.6, rb: 3.5 }, { t: "cap", a: Ar.m, b: wrist, ra: 3.4, rb: 2.6 }, { t: "circ", c: hand, r: 3.3 }];
+  }
+  // contorno del torso en coordenadas (u a lo largo del tronco, v hacia la espalda)
+  const SIDE_BACK = [[-.06, 5], [0, 9.2], [.18, 8], [.4, 6.8], [.7, 9.2], [.92, 8.4], [1.02, 5.8], [1.09, 0]];
+  const SIDE_FRONT = [[-.06, -5], [0, -9], [.16, -9.4], [.4, -7.8], [.6, -8.6], [.74, -12.4], [.88, -10], [1.02, -6.4], [1.09, 0]];
+  function interp(pts, u) { for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) { const [u0, v0] = pts[i - 1], [u1, v1] = pts[i]; const k = (u - u0) / (u1 - u0 || 1), s = (1 - Math.cos(Math.PI * k)) / 2; return v0 + (v1 - v0) * s; } return pts[pts.length - 1][1]; }
+  function torsoPt(J, u, v) {
+    const T = Math.hypot(J.sh[0] - J.hip[0], J.sh[1] - J.hip[1]);
+    const base = add(J.hip, dir(J.t), u * T);
+    return add(base, dir(J.t + 90), v + J.c * 2 * Math.sin(Math.PI * Math.min(1, Math.max(0, u))));
+  }
+  function torsoBand(J, u0, u1) {
+    const pts = [], N = 10;
+    if (J.front) {
+      const hw = J.hw, sw = J.sw, prof = [[-.06, hw + 4], [0, hw + 7.5], [.2, hw + 6.5], [.42, hw + 2.2], [.64, sw + 1.2], [.86, sw + 3.6], [1.0, sw + 2.5], [1.08, sw - 5]];
+      for (let i = 0; i <= N; i++) { const u = u0 + (u1 - u0) * i / N; pts.push(torsoPt(J, u, interp(prof, u))); }
+      for (let i = N; i >= 0; i--) { const u = u0 + (u1 - u0) * i / N; pts.push(torsoPt(J, u, -interp(prof, u))); }
+    } else {
+      for (let i = 0; i <= N; i++) { const u = u0 + (u1 - u0) * i / N; pts.push(torsoPt(J, u, interp(SIDE_BACK, u))); }
+      for (let i = N; i >= 0; i--) { const u = u0 + (u1 - u0) * i / N; pts.push(torsoPt(J, u, interp(SIDE_FRONT, u))); }
+    }
+    return { t: "poly", p: pts };
+  }
+  function drawTorso(ctx, J) {
+    const whole = torsoBand(J, -.06, 1.08);
+    group(ctx, [whole], C.top, C.topO, 2.6);
+    group(ctx, [torsoBand(J, -.06, .34)], C.leg, null);
+    group(ctx, [torsoBand(J, .34, .44)], C.skin, null);
+    if (!J.front) { // línea de cintura del legging
+      const a = torsoPt(J, .34, interp(SIDE_BACK, .34)), b = torsoPt(J, .34, interp(SIDE_FRONT, .34));
+      ctx.strokeStyle = C.legO; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    if (!J.front) { // tirante del top
+      const s1 = torsoPt(J, .98, 1), s2 = torsoPt(J, .72, -3); ctx.strokeStyle = C.topO; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.quadraticCurveTo(...torsoPt(J, .85, 2), s2[0], s2[1]); ctx.stroke();
+    }
+  }
+  function drawHead(ctx, J) {
+    const hc = J.headC, a = J.t + J.hd, up = dir(a), fwd = dir(a - 90), back = dir(a + 90);
+    group(ctx, [{ t: "cap", a: J.sh, b: J.neckTop, ra: 3.6, rb: 3.3 }], C.skin, C.skinO, 2);
+    if (J.front) {
+      group(ctx, [{ t: "circ", c: add(hc, up, -1), r: LEN.hr + 1.8 }], C.hair, C.hairO, 1.6);
+      group(ctx, [{ t: "ell", c: add(hc, up, -1.5), rx: LEN.hr - .6, ry: LEN.hr - .3, rot: rad(-a) }], C.skin, C.skinO, 1.6);
+      group(ctx, [{ t: "ell", c: add(hc, up, 5.6), rx: LEN.hr + .6, ry: 4.3, rot: rad(-a) }], C.hair, null);
+      ctx.fillStyle = "#5b4058"; [-3.3, 3.3].forEach(o => { const e = add(add(hc, up, -.5), dir(a + 90), o); ctx.beginPath(); ctx.arc(e[0], e[1], 1.15, 0, 7); ctx.fill(); });
+      ctx.fillStyle = "rgba(240,130,160,.35)"; [-5, 5].forEach(o => { const e = add(add(hc, up, -3.5), dir(a + 90), o); ctx.beginPath(); ctx.arc(e[0], e[1], 1.8, 0, 7); ctx.fill(); });
+      return;
+    }
+    // cola de caballo
+    const pt = add(add(hc, back, 8.5), up, 2.5), pt2 = add(add(hc, back, 13), up, -5);
+    group(ctx, [{ t: "cap", a: pt, b: pt2, ra: 3.6, rb: 2.4 }], C.hair, C.hairO, 1.6);
+    group(ctx, [{ t: "circ", c: hc, r: LEN.hr }, { t: "circ", c: add(hc, fwd, 3.6), r: 2.2 }], C.skin, C.skinO, 2);
+    // cabello: zona de la cabeza detrás de una línea diagonal (nuca y coronilla)
+    ctx.save(); ctx.beginPath(); ctx.arc(hc[0], hc[1], LEN.hr + 1, 0, 7); ctx.clip();
+    const nrm = [back[0] * .78 + up[0] * .62, back[1] * .78 + up[1] * .62], tg = [-nrm[1], nrm[0]], c0 = add(hc, nrm, 1.6);
+    ctx.fillStyle = C.hair; ctx.beginPath(); ctx.moveTo(...add(c0, tg, 20)); ctx.quadraticCurveTo(...add(add(c0, nrm, -3), tg, 0), ...add(c0, tg, -20)); ctx.lineTo(...add(add(c0, tg, -20), nrm, 20)); ctx.lineTo(...add(add(c0, tg, 20), nrm, 20)); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(hc[0], hc[1], LEN.hr, 0, 7); ctx.strokeStyle = C.skinO; ctx.lineWidth = 1.2; ctx.stroke();
+    const eye = add(add(hc, fwd, 4.6), up, 1); ctx.fillStyle = "#5b4058"; ctx.beginPath(); ctx.arc(eye[0], eye[1], 1.3, 0, 7); ctx.fill();
+    const brow = add(eye, up, 2.6); ctx.strokeStyle = C.hairO; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(...add(brow, fwd, -1.6)); ctx.lineTo(...add(brow, fwd, 1.4)); ctx.stroke();
+    const ck = add(add(hc, fwd, 3.6), up, -2.6); ctx.fillStyle = "rgba(240,130,160,.35)"; ctx.beginPath(); ctx.arc(ck[0], ck[1], 1.9, 0, 7); ctx.fill();
+  }
+  function drawBody(ctx, J, ghost) {
+    const back = dir(J.t + 90);
+    if (ghost) {
+      ctx.fillStyle = C.ghost;
+      const sh = [...legShapes(J.hipF, J.R), ...legShapes(J.hipN, J.L, { glute: !J.front, back }), ...armShapes(J.armRootF, J.B), ...armShapes(J.armRootN, J.A), torsoBand(J, -.06, 1.08), { t: "circ", c: J.headC, r: LEN.hr }, ...shoeShapes(J.L), ...shoeShapes(J.R)];
+      sh.forEach(s => { shapePath(ctx, s); ctx.fill(); });
+      return;
+    }
+    // lejanos
+    const fr = J.front;
+    group(ctx, armShapes(J.armRootF, J.B), fr ? C.skin : C.skinF, fr ? C.skinO : C.skinFO);
+    group(ctx, legShapes(J.hipF, J.R), fr ? C.leg : C.legF, fr ? C.legO : C.legFO);
+    group(ctx, shoeShapes(J.R), fr ? C.shoe : C.shoeF, fr ? C.shoeO : C.legFO, 2);
+    J._mid && J._mid();
+    drawTorso(ctx, J);
+    group(ctx, legShapes(J.hipN, J.L, { glute: !J.front, back }), C.leg, C.legO);
+    group(ctx, shoeShapes(J.L), C.shoe, C.shoeO, 2);
+    const sole = shoeShapes(J.L)[0]; ctx.strokeStyle = C.sole; ctx.lineWidth = 1.6; ctx.beginPath(); const sd = dir(J.L.f - 90); ctx.moveTo(...add(sole.a, sd, -3.3)); ctx.lineTo(...add(sole.b, sd, -2.4)); ctx.stroke();
+    drawHead(ctx, J);
+  }
+  function glow(ctx, p, r, a) {
+    const g = ctx.createRadialGradient(p[0], p[1], 1, p[0], p[1], r);
+    g.addColorStop(0, `rgba(${C.glow},${a})`); g.addColorStop(1, `rgba(${C.glow},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
+  }
+  function muscle(ctx, J, m, a) {
+    const tb = dir(J.t + 90), tf = dir(J.t - 90), down = dir(J.t + 180), mid = (p, q) => lerpPt(p, q, .5);
+    const pts = {
+      glute: [add(add(J.hipN, tb, 6), dir(J.L.a1), 4)], glute2: [add(add(J.hipF, tb, 6), dir(J.R.a1), 4)],
+      gmed: J.front ? [add(J.hipN, dir(J.t + 90), -6), add(J.hipF, dir(J.t + 90), 6)] : [add(add(J.hip, dir(J.t), 5), tb, 3)],
+      quad: [add(mid(J.hipN, J.L.m), dir(J.L.a1 + 90), 3.5)], quad2: [add(mid(J.hipF, J.R.m), dir(J.R.a1 + 90), 3.5)],
+      ham: [add(mid(J.hipN, J.L.m), dir(J.L.a1 - 90), 3.5)], ham2: [add(mid(J.hipF, J.R.m), dir(J.R.a1 - 90), 3.5)],
+      calf: [add(lerpPt(J.L.m, J.L.e, .32), dir(J.L.a2 - 90), 3)], adduct: [lerpPt(J.hipN, J.L.m, .35)],
+      chest: [add(add(J.sh, tf, 6), down, 11)], abs: [add(lerpPt(J.hip, J.sh, .42), tf, 5)], obl: [lerpPt(J.hip, J.sh, .4)],
+      lowback: [add(lerpPt(J.hip, J.sh, .25), tb, 5)], lats: [add(add(J.sh, tb, 5), down, 15)], delt: [J.armRootN],
+      bicep: [add(mid(J.armRootN, J.A.m), dir(J.A.a1 + 90), 2.5)], tricep: [add(mid(J.armRootN, J.A.m), dir(J.A.a1 - 90), 2.5)]
+    };
+    (pts[m] || []).forEach(p => glow(ctx, p, ["glute", "quad", "ham", "lats"].includes(m) ? 14 : 11, a));
+  }
+
+  /* ---------- equipo ---------- */
+  function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function fillO(ctx, fill, out, lw = 1.3) { ctx.fillStyle = fill; ctx.fill(); if (out) { ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke(); } }
+  function line(ctx, a, b, w, c) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  function prop(ctx, pr, J) {
+    const at = pr.at ? joint(J, pr.at) : null, o = pr.o || [0, 0];
+    let P = at ? [at[0] + o[0], at[1] + o[1]] : null;
+    if (P && pr.ob) P = add(add(P, dir(J.t + 90), pr.ob[0]), dir(J.t), pr.ob[1]);
+    if (P && pr.perp) { const lg = pr.perp[0] === "R" ? J.R : J.L; P = add(P, dir(lg.a2 + 90), pr.perp[1]); }
+    switch (pr.type) {
+      case "mat": rr(ctx, pr.x, G - 4, pr.w, 5, 2.5); fillO(ctx, "#f6d5e3", "#e9b9cd", 1); break;
+      case "rect": rr(ctx, pr.x, pr.y, pr.w, pr.h, pr.r == null ? 4 : pr.r); fillO(ctx, pr.c || C.mach, C.machO); break;
+      case "bench": {
+        const lx = [pr.x + 8, pr.x + pr.w - 13];
+        lx.forEach(x => { rr(ctx, x, pr.y + pr.h, 5, G - pr.y - pr.h, 1.5); fillO(ctx, C.metal, C.machO, 1); rr(ctx, x - 5, G - 3, 15, 3, 1.5); fillO(ctx, C.metal, C.machO, 1); });
+        rr(ctx, pr.x, pr.y, pr.w, pr.h, pr.h / 2); fillO(ctx, C.bench, C.benchO, 1.4);
+        line(ctx, [pr.x + 5, pr.y + pr.h / 2], [pr.x + pr.w - 5, pr.y + pr.h / 2], .8, "rgba(255,255,255,.55)");
+        break;
+      }
+      case "poly": ctx.beginPath(); pr.p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); fillO(ctx, pr.c || C.mach, pr.c === "#d9cfe8" || pr.c === "#e2d6ee" ? C.benchO : C.machO); break;
+      case "line": line(ctx, pr.a, pr.b, pr.w || 5, pr.c || C.machD); break;
+      case "bar": { // disco (vista lateral)
+        const r = pr.r || 13;
+        ctx.beginPath(); ctx.arc(P[0], P[1], r, 0, 7); fillO(ctx, C.plate, "#5e6f9e", 1.4);
+        ctx.beginPath(); ctx.arc(P[0], P[1], r * .68, 0, 7); ctx.strokeStyle = C.plateIn; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.beginPath(); ctx.arc(P[0], P[1], Math.max(2.4, r * .22), 0, 7); fillO(ctx, "#eef2fa", "#5e6f9e", 1);
+        break;
+      }
+      case "db": {
+        let a = pr.a == null ? 90 : pr.a; if (pr.rel != null) a = (pr.at === "hand2" ? J.B.a2 : J.A.a2) + pr.rel;
+        const d = dir(a), q1 = add(P, d, -7), q2 = add(P, d, 7);
+        line(ctx, q1, q2, 3, "#5d6c96");
+        [q1, q2].forEach(q => { ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(-rad(a)); rr(ctx, -5, -3.4, 10, 6.8, 2); fillO(ctx, C.db, "#4f5d88", 1.1); ctx.restore(); });
+        break;
+      }
+      case "pad": ctx.beginPath(); ctx.arc(P[0], P[1], pr.r || 6, 0, 7); fillO(ctx, "#b7a3dc", "#8c74b8", 1.3); break;
+      case "cable": {
+        const A = pr.from; line(ctx, A, P, 1.5, C.cable);
+        ctx.beginPath(); ctx.arc(A[0], A[1], 4.2, 0, 7); fillO(ctx, "#eef2fa", C.machO, 1.4);
+        if (pr.grip) { ctx.beginPath(); ctx.arc(P[0], P[1], 3, 0, 7); fillO(ctx, "#5d6c96"); }
+        break;
+      }
+      case "column": {
+        const y0 = pr.y || 20; rr(ctx, pr.x - 2, y0, 16, G - y0, 3); fillO(ctx, C.mach, C.machO);
+        for (let i = 0; i < 7; i++) { rr(ctx, pr.x + 1, G - 10 - i * 5, 10, 4, 1); fillO(ctx, C.plate, "#5e6f9e", .8); }
+        line(ctx, [pr.x + 6, y0 + 4], [pr.x + 6, G - 46], 1, "#9aa9c8");
+        break;
+      }
+      case "plat": { const d = dir(pr.a), q1 = add(P, d, -17), q2 = add(P, d, 17); line(ctx, q1, q2, 7, "#7f93c4"); line(ctx, q1, q2, 3, "#a9b8de"); break; }
+      case "handle": line(ctx, P, add(P, dir(pr.a || 0), pr.l || 18), 4.5, "#5d6c96"); break;
+      case "box": rr(ctx, pr.x, pr.y, pr.w, G - pr.y, 4); fillO(ctx, C.bench, C.benchO, 1.4); line(ctx, [pr.x + 4, pr.y + 5], [pr.x + pr.w - 4, pr.y + 5], 1, "rgba(255,255,255,.6)"); break;
+      case "band": { const a = joint(J, "knee"), b = joint(J, "knee2"); line(ctx, [a[0], a[1] + 4], [b[0], b[1] + 4], 3.5, "#f07aa8"); break; }
+      case "stick": { const d = dir(pr.alongT ? J.t : (pr.a == null ? 90 : pr.a)), l = pr.len || 16; line(ctx, add(P, d, -l), add(P, d, l), 3.4, "#e48fb5"); break; }
+      case "bike": {
+        ctx.beginPath(); ctx.moveTo(100, G); ctx.lineTo(172, G); ctx.lineTo(164, G - 7); ctx.lineTo(108, G - 7); ctx.closePath(); fillO(ctx, C.mach, C.machO);
+        line(ctx, [122, G - 7], [104, 98], 8, C.machO); line(ctx, [122, G - 7], [104, 98], 6, C.mach);
+        line(ctx, [140, 140], [154, G - 7], 8, C.machO); line(ctx, [140, 140], [154, G - 7], 6, C.mach);
+        line(ctx, [140, 140], [158, 70], 7, C.machO); line(ctx, [140, 140], [158, 70], 5, C.mach);
+        line(ctx, [150, 70], [172, 73], 5, "#7f93c4");
+        rr(ctx, 88, 94, 28, 7, 3.5); fillO(ctx, "#7f93c4", "#5e6f9e");
+        ctx.beginPath(); ctx.arc(140, 140, 16, 0, 7); ctx.strokeStyle = "#a9b8de"; ctx.lineWidth = 3; ctx.stroke();
+        break;
+      }
+      case "tread": rr(ctx, 36, G - 9, 176, 9, 4.5); fillO(ctx, "#b9c6de", C.machO); line(ctx, [198, G - 6], [206, 68], 6, C.mach); line(ctx, [206, 70], [176, 84], 5, "#7f93c4"); rr(ctx, 192, 60, 22, 10, 3); fillO(ctx, C.mach, C.machO); break;
+      case "smith": line(ctx, [pr.x, 12], [pr.x, G], 3.2, C.machO); break;
+      case "wall": ctx.fillStyle = "#ece3f4"; ctx.fillRect(pr.x, 6, 10, G - 6); line(ctx, [pr.x + (pr.x < 120 ? 10 : 0), 6], [pr.x + (pr.x < 120 ? 10 : 0), G], 1.2, "#d4c4e4"); break;
+    }
+  }
+  function propBox(pr) {
+    switch (pr.type) {
+      case "mat": return [[pr.x, G], [pr.x + pr.w, G]];
+      case "rect": case "bench": case "box": return [[pr.x, pr.y], [pr.x + pr.w, pr.y + (pr.h || 0)]];
+      case "poly": return pr.p;
+      case "line": return [pr.a, pr.b];
+      case "column": return [[pr.x - 2, pr.y || 20], [pr.x + 14, G]];
+      case "cable": return [pr.from];
+      case "bike": return [[88, 66], [174, G]];
+      case "tread": return [[36, 60], [214, G]];
+      case "smith": return [[pr.x, 12]];
+      case "wall": return [[pr.x, 40], [pr.x + 10, G]];
+    }
+    return [];
+  }
+
+  /* ---------- análisis previo: encuadre, trayectoria y pose final ---------- */
+  function prep(anim) {
+    if (anim._prep) return anim._prep;
+    const Js = anim.k.map(solve), pts = [];
+    Js.forEach(J => {
+      ["hand", "hand2", "ankle", "ankle2", "knee", "knee2", "hip", "sh", "toe", "toe2", "elbow", "elbow2"].forEach(n => pts.push(joint(J, n)));
+      const h = J.headC; pts.push([h[0] - 14, h[1] - 12], [h[0] + 12, h[1] + 12]);
+    });
+    [...(anim.bg || []), ...(anim.mid || [])].forEach(pr => propBox(pr).forEach(q => pts.push(q)));
+    let x0 = Math.min(...pts.map(p => p[0])) - 12, x1 = Math.max(...pts.map(p => p[0])) + 12, y0 = Math.min(...pts.map(p => p[1])) - 12;
+    const s = Math.min(1.5, 228 / (x1 - x0), (G - 6) / (G - y0));
+    const fit = { s, cx: (x0 + x1) / 2 };
+    // trayectoria: articulación que más se mueve
+    let track = null;
+    if (!anim.noTrack) {
+      const cands = anim.track ? [anim.track] : ["hand", "ankle", "hip", "sh", "knee"];
+      let best = 0;
+      cands.forEach(n => { const p0 = joint(Js[0], n); Js.forEach(J => { const q = joint(J, n), d = Math.hypot(q[0] - p0[0], q[1] - p0[1]); if (d > best) { best = d; track = n; } }); });
+      if (best < 8) track = null;
+    }
+    let path = null;
+    if (track) { const dur = anim.d || 2.6; path = Array.from({ length: 49 }, (_, i) => joint(solve(poseAt(anim, dur * i / 48).p), track)); }
+    // pose final (la más distinta de la inicial) para la "sombra"
+    let gi = -1;
+    if (!anim.noGhost && anim.k.length === 2) gi = 1;
+    anim._prep = { fit, path, track, ghost: gi >= 0 ? Js[gi] : null, closed: anim.cyc === false || anim.k.length > 2 };
+    return anim._prep;
+  }
+  function drawTrack(ctx, path, closed) {
+    // simplificar: quitar puntos repetidos (pausas)
+    const pts = path.filter((p, i) => !i || Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) > .4);
+    if (pts.length < 3) return;
+    let half = pts;
+    if (!closed) { // ida y vuelta: dibujar solo la ida
+      let far = 0, fd = 0; pts.forEach((p, i) => { const d = Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]); if (d > fd) { fd = d; far = i; } });
+      half = pts.slice(0, far + 1);
+    }
+    ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = C.track; ctx.lineWidth = 1.8; ctx.lineCap = "round";
+    ctx.beginPath(); half.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+    const head = (p, q) => { const a = Math.atan2(p[1] - q[1], p[0] - q[0]); ctx.fillStyle = C.track; ctx.beginPath(); ctx.moveTo(p[0] + Math.cos(a) * 4, p[1] + Math.sin(a) * 4); ctx.lineTo(p[0] + Math.cos(a + 2.5) * 5, p[1] + Math.sin(a + 2.5) * 5); ctx.lineTo(p[0] + Math.cos(a - 2.5) * 5, p[1] + Math.sin(a - 2.5) * 5); ctx.closePath(); ctx.fill(); };
+    const n = half.length;
+    if (closed) { const m = Math.floor(n / 2); head(half[m], half[m - 2]); }
+    else { head(half[n - 1], half[Math.max(0, n - 3)]); head(half[0], half[Math.min(n - 1, 2)]); }
+  }
+
+  /* ---------- dibujo ---------- */
+  function draw(ctx, anim, time) {
+    const P = prep(anim);
+    const { p, phase } = poseAt(anim, time);
     const J = solve(p);
     ctx.clearRect(0, 0, 240, 200);
+    // suelo
+    const fg = ctx.createLinearGradient(0, G, 0, 200); fg.addColorStop(0, "#efe5f4"); fg.addColorStop(1, "#f8f2fa");
+    ctx.fillStyle = fg; ctx.fillRect(0, G, 240, 18); ctx.fillStyle = "#e2d3ea"; ctx.fillRect(0, G, 240, 1.2);
     ctx.save();
-    if (anim.view) { const v = anim.view; ctx.translate(v.dx || 0, v.dy || 0); ctx.scale(v.s || 1, v.s || 1); }
+    ctx.translate(120, G); ctx.scale(P.fit.s, P.fit.s); ctx.translate(-P.fit.cx, -G);
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    prop(ctx, { type: "floor" }, J);
+    // sombra en el suelo
+    ctx.fillStyle = "rgba(120,90,150,.13)"; ctx.beginPath(); ctx.ellipse(J.hip[0] + 6, G + .5, 46, 3.6, 0, 0, 7); ctx.fill();
     (anim.bg || []).forEach(pr => prop(ctx, pr, J));
-    const lw = 9;
-    // extremidades lejanas
-    if (!anim.noFar) { arm(ctx, J.armRootF, J.B, C.far, 7); leg(ctx, J.hipF, J.R, C.far, lw); }
-    (anim.mid || []).forEach(pr => prop(ctx, pr, J));
-    torsoDraw(ctx, J);
-    leg(ctx, J.hipN, J.L, C.near, lw);
-    // cabeza
-    ctx.fillStyle = C.skin; ctx.beginPath(); ctx.arc(J.headC[0], J.headC[1], LEN.hr, 0, 7); ctx.fill();
-    if (!J.front) { // coleta
-      const back = dir(J.t + 90 + (p.hd || 0)), tp = add(J.headC, back, 8);
-      ctx.fillStyle = C.hair; ctx.beginPath(); ctx.arc(tp[0], tp[1], 4.8, 0, 7); ctx.fill();
-      const top = add(J.headC, dir(J.t + (p.hd || 0) + 35), 3.2); ctx.beginPath(); ctx.arc(top[0], top[1], 7.2, 0, 7); ctx.fill();
-      const face = add(J.headC, dir(J.t + (p.hd || 0) - 60), 2.2); ctx.fillStyle = C.skin; ctx.beginPath(); ctx.arc(face[0], face[1], 7.4, 0, 7); ctx.fill();
-    } else { ctx.fillStyle = C.hair; ctx.beginPath(); ctx.arc(J.headC[0], J.headC[1] - 2, LEN.hr, Math.PI, 0); ctx.fill(); }
-    (anim.hl || []).forEach(m => muscle(ctx, J, m));
-    arm(ctx, J.armRootN, J.A, C.near, 7);
+    if (P.ghost) drawBody(ctx, P.ghost, true);
+    J._mid = () => (anim.mid || []).forEach(pr => prop(ctx, pr, J));
+    drawBody(ctx, J, false);
+    const pulse = .38 + .3 * (anim.k.length === 2 ? Math.sin(Math.PI * phase * 2 - Math.PI / 2) * .5 + .5 : .7);
+    (anim.hl || []).forEach(m => muscle(ctx, J, m, pulse));
+    group(ctx, armShapes(J.armRootN, J.A), C.skin, C.skinO);
     (anim.fg || []).forEach(pr => prop(ctx, pr, J));
+    if (P.path) { ctx.save(); if (anim.trackOff) ctx.translate(anim.trackOff[0], anim.trackOff[1]); drawTrack(ctx, P.path, P.closed); ctx.restore(); }
     ctx.restore();
     return J;
   }
 
-  // reproductor
+  /* ---------- reproductor ---------- */
   const players = new Set();
+  let running = false;
   function mount(canvas, anim) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = 240 * dpr; canvas.height = 200 * dpr;
     const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const pl = { canvas, ctx, anim, t0: performance.now(), speed: 1, paused: false, at: 0, hidden: false };
+    const pl = { canvas, ctx, anim, speed: 1, at: 0, hidden: false };
     draw(ctx, anim, 0);
     if ("IntersectionObserver" in window) {
       pl.hidden = true;
@@ -376,15 +527,13 @@ const FIG = (() => {
     }
     players.add(pl); loop(); return pl;
   }
-  let running = false;
   function loop() {
     if (running) return; running = true;
     const step = now => {
       players.forEach(pl => {
         if (!pl.canvas.isConnected) { players.delete(pl); return; }
         if (pl.hidden) { pl.last = now; return; }
-        if (!pl.paused) pl.at += (now - (pl.last || now)) / 1000 * pl.speed;
-        pl.last = now;
+        pl.at += (now - (pl.last || now)) / 1000 * pl.speed; pl.last = now;
         draw(pl.ctx, pl.anim, pl.at);
       });
       if (players.size) requestAnimationFrame(step); else running = false;
@@ -399,7 +548,7 @@ const ANIM = (() => {
   const G = 182;
   const st = (o = {}) => Object.assign({ h: [110, 100], t: 178, L: { k: [114, 178], b: 1, f: 90 }, R: { k: [108, 178], b: 1, f: 90 }, A: [-3, -2], B: [4, 3] }, o);
   const quad = (o = {}) => Object.assign({ h: [80, 136], t: 104, L: [2, -90, -95], R: [2, -90, -95], A: { k: [128, 178], b: -1 }, B: { k: [124, 178], b: -1 } }, o);
-  const supine = (o = {}) => Object.assign({ h: [116, 174], t: -90, L: { k: [152, 176], b: 1, f: 90 }, R: { k: [148, 176], b: 1, f: 90 }, A: [88, 90], B: [88, 90] }, o);
+  const supine = (o = {}) => Object.assign({ h: [116, 170], t: -90, L: { k: [152, 176], b: 1, f: 90 }, R: { k: [148, 176], b: 1, f: 90 }, A: [88, 90], B: [88, 90] }, o);
   const seatBack = (x, y) => ({ type: "poly", c: "#d9cfe8", p: [[x - 10, y + 8], [x - 2, y + 8], [x - 6, y - 52], [x - 16, y - 52]] });
   const seat = (x, y, w = 46) => ({ type: "rect", x: x - 12, y: y + 6, w, h: 7, c: "#d9cfe8" });
   const post = (x, y) => ({ type: "line", a: [x, y], b: [x, G], w: 5, c: "#cdbfe0" });
@@ -407,17 +556,17 @@ const ANIM = (() => {
 
   const A = {};
   // ---------- PIERNA Y GLÚTEO ----------
-  A.squat = { d: 3.2, hl: ["glute", "quad"], fg: [{ type: "bar", at: "sh", ob: [7, -4], r: 14 }],
+  A.squat = { d: 3.2, track: "hip", trackOff: [-22, 0], hl: ["glute", "quad"], fg: [{ type: "bar", at: "sh", ob: [7, -4], r: 14 }],
     k: [st({ h: [108, 100], t: 176, A: { tf: [7, -4], b: 1 }, B: { tf: [7, -4], b: 1 } }),
         st({ h: [86, 136], t: 138, A: { tf: [7, -4], b: 1 }, B: { tf: [7, -4], b: 1 } })] };
   A.smith = Object.assign({}, A.squat, { bg: [{ type: "smith", x: 96 }, { type: "smith", x: 100 }] });
-  A.goblet = { d: 3.2, hl: ["glute", "quad"], fg: [{ type: "db", at: "hand", a: 0 }],
+  A.goblet = { d: 3.2, track: "hip", trackOff: [-22, 0], hl: ["glute", "quad"], fg: [{ type: "db", at: "hand", a: 0 }],
     k: [st({ h: [108, 100], t: 177, A: { tf: [-12, -12], b: 1 }, B: { tf: [-12, -12], b: 1 } }),
         st({ h: [90, 140], t: 150, A: { tf: [-12, -12], b: 1 }, B: { tf: [-12, -12], b: 1 } })] };
-  A.sumo = { d: 3.2, hl: ["glute", "adduct"], fg: [{ type: "db", at: "hand", a: 0 }],
+  A.sumo = { d: 3.2, track: "hip", trackOff: [-22, 0], hl: ["glute", "adduct"], fg: [{ type: "db", at: "hand", a: 0 }],
     k: [st({ h: [110, 100], t: 178, A: [2, 2], B: [2, 2] }),
         st({ h: [100, 134], t: 160, A: [12, 12], B: [12, 12] })] };
-  A.hack = { d: 3.2, hl: ["quad", "glute"], bg: [{ type: "poly", c: "#d9cfe8", p: [[84, 40], [94, 40], [118, 170], [108, 172]] }, { type: "line", a: [100, 172], b: [160, 172], w: 6, c: "#c9d6ec" }],
+  A.hack = { d: 3.2, track: "hip", trackOff: [-22, 0], hl: ["quad", "glute"], bg: [{ type: "poly", c: "#d9cfe8", p: [[84, 40], [94, 40], [118, 170], [108, 172]] }, { type: "line", a: [100, 172], b: [160, 172], w: 6, c: "#c9d6ec" }],
     k: [st({ h: [110, 104], t: 192, L: { k: [128, 166], b: 1, f: 78 }, R: { k: [124, 166], b: 1, f: 78 }, A: { tf: [-8, 2], b: -1 }, B: { tf: [-8, 2], b: -1 } }),
         st({ h: [100, 136], t: 198, L: { k: [128, 166], b: 1, f: 78 }, R: { k: [124, 166], b: 1, f: 78 }, A: { tf: [-8, 2], b: -1 }, B: { tf: [-8, 2], b: -1 } })] };
   const ht = (hip, t, lw) => ({ h: hip, t, hd: -25, L: { k: [160, 176], b: 1, f: 90 }, R: { k: [156, 176], b: 1, f: 90 }, A: { hp: [-11, 0], b: 1 }, B: { hp: [-11, 0], b: 1 } });
@@ -425,9 +574,9 @@ const ANIM = (() => {
     k: [ht([110, 162], -133), ht([124, 128], -92)] };
   A.hipthrustM = Object.assign({}, A.hipthrust, { fg: [{ type: "pad", at: "hip", ob: [-10, 0], r: 8 }] });
   const br = (hip, t) => ({ h: hip, t, hd: 0, L: { k: [152, 176], b: 1, f: 90 }, R: { k: [148, 176], b: 1, f: 90 }, A: [80, 88], B: [80, 88] });
-  A.bridge = { d: 2.6, hold: .35, hl: ["glute"], bg: [{ type: "mat", x: 40, w: 150 }], k: [br([114, 172], -92), br([114, 150], -63)] };
+  A.bridge = { d: 2.6, hold: .35, hl: ["glute"], bg: [{ type: "mat", x: 40, w: 150 }], k: [br([114, 170], -92), br([114, 150], -63)] };
   A.bridgeDb = Object.assign({}, A.bridge, { fg: [{ type: "db", at: "hip", ob: [-9, 0], a: 0 }],
-    k: [Object.assign(br([114, 172], -92), { A: { hp: [-9, 0], b: 1 }, B: { hp: [-9, 0], b: 1 } }), Object.assign(br([114, 150], -63), { A: { hp: [-9, 0], b: 1 }, B: { hp: [-9, 0], b: 1 } })] });
+    k: [Object.assign(br([114, 170], -92), { A: { hp: [-9, 0], b: 1 }, B: { hp: [-9, 0], b: 1 } }), Object.assign(br([114, 150], -63), { A: { hp: [-9, 0], b: 1 }, B: { hp: [-9, 0], b: 1 } })] });
   const lp = d => { const a = [90 + 0.707 * d, 136 - 0.707 * d]; return { h: [90, 136], t: -138, hd: 40, L: { k: a, b: 1, f: 225 }, R: { k: [a[0] - 3, a[1] + 3], b: 1, f: 225 }, A: { hp: [-4, -10], b: -1 }, B: { hp: [-4, -10], b: -1 } }; };
   A.press = { d: 3, hl: ["quad", "glute"], bg: [{ type: "poly", c: "#d9cfe8", p: [[46, 112], [56, 104], [100, 146], [86, 152]] }, { type: "line", a: [96, 150], b: [96, G], w: 6, c: "#cdbfe0" }, { type: "line", a: [112, 150], b: [190, 72], w: 4, c: "#dfe7f4" }],
     fg: [{ type: "plat", at: "ankle", o: [4, 4], a: 45 }], k: [lp(76), lp(34)] };
@@ -437,7 +586,7 @@ const ANIM = (() => {
   const bu = (hip, t) => ({ h: hip, t, L: { k: [146, 178], b: 1, f: 90 }, R: { k: [62, 144], b: 1, f: -70 }, A: [0, 0], B: [0, 0] });
   A.bulgarian = { d: 3, hl: ["glute", "quad"], bg: [{ type: "bench", x: 22, y: 148, w: 52, h: 10 }], fg: [{ type: "bar", at: "hand", r: 6 }], mid: [{ type: "bar", at: "hand2", r: 6 }],
     k: [bu([110, 104], 172), bu([104, 134], 160)] };
-  A.stepup = { d: 3, view: { s: .86, dx: 14, dy: 24 }, hl: ["glute", "quad"], bg: [{ type: "box", x: 122, y: 146, w: 56 }], fg: [{ type: "bar", at: "hand", r: 6 }], mid: [{ type: "bar", at: "hand2", r: 6 }],
+  A.stepup = { d: 3, hl: ["glute", "quad"], bg: [{ type: "box", x: 122, y: 146, w: 56 }], fg: [{ type: "bar", at: "hand", r: 6 }], mid: [{ type: "bar", at: "hand2", r: 6 }],
     k: [st({ h: [110, 106], t: 168, L: { k: [142, 142], b: 1, f: 90 }, R: { k: [94, 178], b: 1, f: 90 }, A: [0, 0], B: [0, 0] }),
         st({ h: [136, 66], t: 178, L: { k: [142, 142], b: 1, f: 90 }, R: { k: [130, 128], b: 1, f: 70 }, A: [0, 0], B: [0, 0] })] };
   const sit = (o = {}) => Object.assign({ h: [100, 136], t: 186, L: [90, 0, 90], R: [90, 0, 90], A: [-12, 30], B: [-12, 30] }, o);
@@ -455,15 +604,15 @@ const ANIM = (() => {
   A.kickback = { d: 2.6, hl: ["glute"], bg: [{ type: "column", x: 196 }], fg: [{ type: "cable", from: [198, 174], at: "ankle" }],
     k: [st({ h: [112, 104], t: 152, L: [10, 0, 90], R: { k: [118, 178], b: 1, f: 90 }, A: { k: [194, 96], b: -1 }, B: { k: [194, 96], b: -1 } }),
         st({ h: [112, 104], t: 150, L: [-42, -30, 60], R: { k: [118, 178], b: 1, f: 90 }, A: { k: [194, 96], b: -1 }, B: { k: [194, 96], b: -1 } })] };
-  const hx = (t, c) => ({ h: [134, 122], t, c, hd: 0, L: { k: [80, 176], b: 1, f: 80 }, R: { k: [76, 176], b: 1, f: 80 }, A: { tf: [-12, -10], b: 1 }, B: { tf: [-12, -10], b: 1 } });
-  A.hyper = { d: 3, hl: ["glute", "ham"], bg: [{ type: "line", a: [70, 180], b: [150, 112], w: 6, c: "#cdbfe0" }, { type: "line", a: [72, 178], b: [92, 178], w: 7, c: "#c9d6ec" }], fg: [{ type: "pad", at: "hip", ob: [-10, -4], r: 7 }],
-    k: [hx(28, 4), hx(130, 0)] };
+  const hx = (t, c) => ({ h: [130, 112], t, c, hd: 0, L: { k: [84, 176], b: 1, f: 80 }, R: { k: [80, 176], b: 1, f: 80 }, A: { tf: [-12, -10], b: 1 }, B: { tf: [-12, -10], b: 1 } });
+  A.hyper = { d: 3, hl: ["glute", "ham"], bg: [{ type: "line", a: [74, 180], b: [146, 104], w: 6, c: "#cdbfe0" }, { type: "line", a: [76, 178], b: [96, 178], w: 7, c: "#c9d6ec" }], fg: [{ type: "pad", at: "hip", ob: [-11, -4], r: 7 }],
+    k: [hx(30, 4), hx(140, 0)] };
   A.calf = { d: 2, hold: .3, hl: ["calf"], fg: [{ type: "bar", at: "hand", r: 6 }],
     k: [st({ h: [111, 100], L: { k: [114, 178], b: 1, f: 90 }, R: { k: [110, 178], b: 1, f: 90 }, A: [0, 0], B: [0, 0] }),
         st({ h: [113, 92], L: { k: [117, 171], b: 1, f: 50 }, R: { k: [113, 171], b: 1, f: 50 }, A: [0, 0], B: [0, 0] })] };
   // vista frontal
   const fs = (spread) => ({ front: true, hw: 9, sw: 13, h: [120, 128], t: 180, s: { th: .45, sh: .88 }, L: [8 + spread, 2 + spread * .3, 90], R: [-8 - spread, -2 - spread * .3, -90], A: { k: [150, 132], b: -1 }, B: { k: [90, 132], b: 1 } });
-  A.abduction = { d: 2.6, hl: ["gmed"], bg: [{ type: "rect", x: 92, y: 132, w: 56, h: 8, c: "#d9cfe8" }, { type: "rect", x: 100, y: 64, w: 40, h: 62, c: "#e6dcef" }],
+  A.abduction = { d: 2.6, hl: ["gmed"], track: "knee", bg: [{ type: "rect", x: 92, y: 132, w: 56, h: 8, c: "#d9cfe8" }, { type: "rect", x: 100, y: 64, w: 40, h: 62, c: "#e6dcef" }],
     fg: [{ type: "pad", at: "knee", o: [8, 0], r: 5 }, { type: "pad", at: "knee2", o: [-8, 0], r: 5 }], k: [fs(0), fs(38)] };
   const fc = (out) => ({ front: true, hw: 8, sw: 12, h: [120, 100], t: 180, L: [3 + out, 3 + out, 90], R: [-3, -3, -90], A: { k: [134, 104], b: -1 }, B: { k: [50, 92], b: 1 } });
   A.cableAbd = { d: 2.6, hl: ["gmed"], bg: [{ type: "column", x: 34 }], fg: [{ type: "cable", from: [44, 176], at: "ankle" }], k: [fc(0), fc(32)] };
@@ -505,29 +654,29 @@ const ANIM = (() => {
     fg: [{ type: "cable", from: [128, 14], at: "hand" }, { type: "line", a: [0, 0], b: [0, 0] }, { type: "handle", at: "hand", o: [-12, 0], a: 90, l: 24 }], k: [lt([6, -52], 184), lt([12, -2], 196)] };
   A.pulldown.fg.splice(1, 1);
   // ---------- ABDOMEN ----------
-  const cr = (t, c) => supine({ h: [114, 174], t, c, hd: (t + 90) * .5, A: { tf: [-10, -4], b: 1 }, B: { tf: [-10, -4], b: 1 } });
+  const cr = (t, c) => supine({ h: [114, 170], t, c, hd: (t + 90) * .5, A: { tf: [-10, -4], b: 1 }, B: { tf: [-10, -4], b: 1 } });
   A.crunch = { d: 2.6, hold: .3, hl: ["abs"], bg: [{ type: "mat", x: 40, w: 150 }], k: [cr(-92, 0), cr(-122, 3)] };
   const kc = (t, c) => ({ h: [118, 136], t, c, hd: 20, L: [0, -90, -95], R: [0, -90, -95], A: { tf: [-4, 4], b: 1 }, B: { tf: [-4, 4], b: 1 } });
   A.cablecrunch = { d: 2.6, hl: ["abs"], bg: [{ type: "column", x: 150, y: 10 }, { type: "mat", x: 50, w: 100 }], fg: [{ type: "cable", from: [152, 22], at: "hand", grip: 1 }], k: [kc(170, 0), kc(92, 7)] };
-  const db = (a, b, l, r) => ({ h: [118, 174], t: -90, hd: 90, A: [a, a], B: [b, b], L: [l[0], l[1], l[1] + 90], R: [r[0], r[1], r[1] + 90] });
-  A.deadbug = { d: 4.4, hold: .25, hl: ["abs"], bg: [{ type: "mat", x: 40, w: 150 }],
+  const db = (a, b, l, r) => ({ h: [118, 170], t: -90, hd: 90, A: [a, a], B: [b, b], L: [l[0], l[1], l[1] + 90], R: [r[0], r[1], r[1] + 90] });
+  A.deadbug = { d: 4.4, noTrack: true, hold: .25, hl: ["abs"], bg: [{ type: "mat", x: 40, w: 150 }],
     k: [db(180, 180, [180, 90], [180, 90]), db(255, 180, [180, 90], [100, 98]), db(180, 180, [180, 90], [180, 90]), db(180, 255, [100, 98], [180, 90])] };
   const pl = (hip, t) => ({ h: hip, t, hd: -10, L: { k: [26, 172], b: 1, f: 30 }, R: { k: [26, 172], b: 1, f: 30 }, A: [0, 90], B: [0, 90] });
   A.plank = { d: 3.4, hold: .4, hl: ["abs"], bg: [{ type: "mat", x: 22, w: 180 }], k: [pl([104, 157], 101.5), pl([104, 155], 102.5)] };
   const sp = (hip, t) => ({ front: true, hw: 5, sw: 9, h: hip, t, L: { k: [22, 172], b: 1, f: 170 }, R: { k: [22, 167], b: 1, f: 170 }, A: [0, 90], B: [182, 182] });
   A.sideplank = { d: 3.4, hold: .4, hl: ["obl"], bg: [{ type: "mat", x: 22, w: 180 }], k: [sp([104, 158], 101), sp([104, 152], 103)] };
-  const lr = (a) => ({ h: [112, 174], t: -90, hd: 90, A: [88, 90], B: [88, 90], L: [a, a, a + 90], R: [a, a, a + 90] });
+  const lr = (a) => ({ h: [112, 170], t: -90, hd: 90, A: [88, 90], B: [88, 90], L: [a, a, a + 90], R: [a, a, a + 90] });
   A.legraise = { d: 3.2, hl: ["abs"], bg: [{ type: "mat", x: 40, w: 150 }], k: [lr(176), lr(102)] };
-  A.birddog = { d: 4.4, view: { s: .92, dx: 18, dy: 12 }, hold: .3, hl: ["abs", "glute"], bg: [{ type: "mat", x: 30, w: 160 }],
+  A.birddog = { d: 4.4, noTrack: true, hold: .3, hl: ["abs", "glute"], bg: [{ type: "mat", x: 30, w: 160 }],
     k: [quad(), quad({ A: [92, 92], R: [-92, -92, -10] }), quad(), quad({ B: [92, 92], L: [-92, -92, -10] })] };
   // ---------- CALENTAMIENTO Y MOVILIDAD ----------
   A.bike = { d: 1.6, lin: true, hold: 0, cyc: true, bg: [{ type: "bike" }], hl: ["quad"],
     k: ring(140, 140, 14, 8, (x, y) => ({ h: [102, 92], t: 150, A: { k: [158, 72], b: -1 }, B: { k: [156, 72], b: -1 }, L: { k: [x - 3, y - 4], b: 1, f: 95 }, R: { k: [280 - x - 3, 280 - y - 4], b: 1, f: 95 } })) };
   const wk = (l, r, a, b, hy) => ({ h: [116, hy], t: 176, L: l, R: r, A: [a, a > 0 ? a + 20 : a], B: [b, b > 0 ? b + 20 : b] });
-  A.walk = { d: 1.6, hold: 0, bg: [{ type: "tread" }], hl: [],
+  A.walk = { d: 1.6, noTrack: true, hold: 0, bg: [{ type: "tread" }], hl: [],
     k: [wk({ k: [138, 172], b: 1, f: 110 }, { k: [96, 172], b: 1, f: 60 }, -24, 26, 101), wk({ k: [120, 172], b: 1, f: 90 }, [8, -48, 40], 0, 0, 98),
         wk({ k: [96, 172], b: 1, f: 60 }, { k: [138, 172], b: 1, f: 110 }, 26, -24, 101), wk([8, -48, 40], { k: [120, 172], b: 1, f: 90 }, 0, 0, 98)] };
-  A.march = { d: 1.6, hold: .1, hl: ["quad"],
+  A.march = { d: 1.6, noTrack: true, hold: .1, hl: ["quad"],
     k: [st({ L: [92, 0, 90], A: [-30, 10], B: [40, 80] }), st(), st({ R: [92, 0, 90], A: [40, 80], B: [-30, 10] }), st()] };
   A.legswing = { d: 2, hold: .05, hl: ["ham"], bg: [{ type: "wall", x: 186 }],
     k: [st({ L: [55, 50, 140], A: { k: [186, 96], b: -1 }, B: { k: [186, 96], b: -1 } }), st({ L: [-38, -38, 50], A: { k: [186, 96], b: -1 }, B: { k: [186, 96], b: -1 } })] };
@@ -931,7 +1080,7 @@ function exCard(slot, i) {
       <p>${slot.s} series × ${rng} ${unit}${ex.per ? " " + ex.per : ""} · descanso ${mmss(slot.d)}</p></div></div>
     ${slot.o.length > 1 ? `<div class="opts"><span>Opciones:</span>${slot.o.map((o, k) => `<button class="opt ${o === exId ? "on" : ""}" data-opt="${i}" data-k="${k}">${esc(EX[o].n.replace(/ \(.*\)/, ""))}</button>`).join("")}</div>` : ""}
     <div class="stage"><canvas class="big" data-anim="${ex.a}" aria-label="Animación de técnica: ${esc(ex.n)}"></canvas>
-      <div class="stagebar"><span class="legend"><i></i> músculo que trabaja: ${esc(ex.m)}</span><button class="slow" data-slow>🐢 lento</button></div></div>
+      <div class="stagebar"><span class="legend"><i></i> músculo que trabaja: ${esc(ex.m)}<br><u></u> recorrido del movimiento · figura clara = posición final</span><button class="slow" data-slow>🐢 lento</button></div></div>
     <div class="chips"><span>${esc(ex.eq)}</span></div>
     ${slot.note ? `<div class="tip">💡 ${esc(slot.note)}</div>` : ""}
     <details class="tech"><summary>Técnica paso a paso</summary><ol>${ex.c.map(c => `<li>${esc(c)}</li>`).join("")}</ol>${ex.e.length ? `<p class="avoid">Evita</p><ul>${ex.e.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}</details>

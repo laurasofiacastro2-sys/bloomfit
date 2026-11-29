@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloomfit-v2";
+const CACHE_NAME = "bloomfit-v3";
 const APP_SHELL = [
   "./",
   "./index.html",

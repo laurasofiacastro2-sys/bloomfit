@@ -1,4 +1,4 @@
-# BloomFit 🌷 — versión 2
+# BloomFit 🌷 — versión 3 (animaciones nuevas)
 
 ## Qué hay nuevo
 - Rutina semanal personalizada:
