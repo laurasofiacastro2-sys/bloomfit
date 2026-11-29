@@ -1,0 +1,31 @@
+# BloomFit 🌷 — versión 2
+
+## Qué hay nuevo
+- Rutina semanal personalizada:
+  · Lunes: glúteo y cuádriceps · Miércoles: glúteo y femorales · Viernes: glúteo y pierna completa
+  · Martes y jueves: pecho, brazos y abdomen
+- Cada día sigue el orden: 1) calentamiento → 2) movilidad → 3) rutina → 4) vuelta a la calma.
+- Animación de técnica en cada ejercicio (con el músculo que trabaja resaltado en rosado y botón "lento").
+- Técnica paso a paso y errores a evitar.
+- Varias opciones por ejercicio (máquina, peso libre, polea o funcional) para cambiarlo si una máquina está ocupada.
+- Registro de peso y repeticiones por serie, con lo que hiciste la última vez y sugerencia de cuándo subir peso.
+- Temporizador de descanso con sonido y vibración.
+- Progreso: calendario, gráfica de peso por ejercicio, historial, exportar CSV y copia de seguridad.
+- Registro diario de creatina y guía rápida.
+- Tus registros anteriores (versión 1) se conservan.
+
+## Archivos
+- index.html: la aplicación completa.
+- manifest.webmanifest, service-worker.js, icons/: para instalarla y usarla sin internet.
+
+## Cómo instalarla en Android (gratis)
+La instalación necesita que la app esté publicada en una dirección HTTPS. Abrir index.html directamente desde Archivos no permite instalarla.
+1. Crea un repositorio en GitHub y sube TODOS los archivos manteniendo la carpeta icons.
+2. En el repositorio: Settings → Pages → Deploy from a branch → main / (root) → Save.
+3. Abre la dirección que te da GitHub Pages en Chrome (Android).
+4. Toca "＋ Instalar app" o el menú de Chrome → "Instalar aplicación" / "Agregar a pantalla principal".
+Si ya tenías la versión 1 publicada, solo reemplaza los archivos en el mismo repositorio: tus datos se mantienen.
+
+## Datos y privacidad
+Todo se guarda en el teléfono (almacenamiento del navegador). Nada se envía a un servidor.
+Haz de vez en cuando "Copia de seguridad" en Progreso; con "Restaurar copia" la recuperas en otro celular.
